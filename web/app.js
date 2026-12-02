@@ -2650,6 +2650,7 @@ function subState(s, now) {
   switch (s.state) {
     case 'working': return ['work', 'working · ' + elapsed(now - s.started)];
     case 'new': return ['rest', 'new · your first message starts it'];
+    case 'forked': return ['rest', `fork of [${s.fork}] · a message starts it`];
     case 'starting': return ['work', 'starting'];
     case 'compacting': return ['rest', 'compacting its context'];
     case 'resting': { const did = s.user ? 'replied to you' : 'reported'; return ['rest', s.until > now ? `${did} · rests ${Math.ceil((s.until - now) / 60000)}m more` : did]; }
@@ -2785,7 +2786,7 @@ const kidsFolded = new Set((() => { try { return JSON.parse(localStorage.getItem
 function kidRank(s) {
   if (S.asks.some(q => q.who === s.name)) return 0;
   if (['starting', 'working', 'compacting', 'stopping'].includes(s.state)) return 1;
-  if (s.state === 'resting' || s.state === 'new') return 2;
+  if (s.state === 'resting' || s.state === 'new' || s.state === 'forked') return 2;
   return 3;
 }
 
@@ -2877,6 +2878,16 @@ function CompactButton({ s }) {
     title=${s.compact ? 'asked: it compacts at its next step' : s.state === 'resting' ? 'compact its context now' : 'compact its context at its next step, between two tool calls; then it goes on'}>compact</button>`;
 }
 
+// ForkButton forks a subagent (forkAgent): a new one in the rail, with all
+// this one knew up to now, which a message starts; this one stays as it
+// is. None for one with no session yet (new, starting) or on its way out.
+function ForkButton({ s }) {
+  if (['new', 'starting', 'stopping'].includes(s.state)) return null;
+  const act = e => { e.stopPropagation(); send({ t: 'forkAgent', name: s.name }); };
+  return html`<button class="act" onClick=${act} onKeyDown=${e => e.stopPropagation()} aria-label=${`fork [${s.name}]`}
+    title="fork it: a new subagent with all this one knows up to now, which your message or Opt's starts; this one stays as it is">fork</button>`;
+}
+
 // stepMsgs are a subagent's steps as the chat's messages: the user's own
 // messages to it as the user's, its task and Opt's tells marked as Opt's,
 // its text as Opt's replies, its tool calls and their output; each has its
@@ -2902,6 +2913,7 @@ function stepMsgs(name, steps, off) {
       case 'thinking': out.push({ kind: 'thought', text: s.text, ...at }); break;
       case 'agent': out.push({ kind: 'opt', text: s.text, ...at }); break;
       case 'tool': case 'echo': out.push({ kind: s.kind, text: s.text, ref: s.ref, ...at }); break;
+      case 'fork': out.push({ kind: 'note', text: 'Fork ' + s.text.replace(': the steps before this one', ': the steps above'), ...at }); break; // "of [Name]: …"
       case 'compacted': { // "mid-task: " or, at rest, nothing before the sizes
         const mid = s.text.startsWith('mid-task: ');
         out.push({ kind: 'note', text: `Its context was compacted ${mid ? 'mid-task, between two steps' : 'at rest'}: ` + s.text.replace(/^mid-task: /, '').replace(/(\d+) tokens to (\d+)/, (_, x, y) => `${k(+x)} tokens to ${k(+y)}`), ...at });
@@ -2968,7 +2980,7 @@ function AgentView({ a, s, now }) {
       <button class="back" title="all agents (Esc)" onClick=${closeAgent}>←</button>
       <span class=${'agent-name ' + cls}><${Dot} s=${s}/>[${a.name}]</span>
       <span class=${'state ' + cls}>${label}</span>
-      ${s && html`<${FullButton} name=${a.name}/><${CompactButton} s=${s}/><${SubAction} s=${s}/>`}
+      ${s && html`<${FullButton} name=${a.name}/><${ForkButton} s=${s}/><${CompactButton} s=${s}/><${SubAction} s=${s}/>`}
       <button class="x" title=${S.wide ? 'hide until a new subagent starts (Alt+A or the bar\'s agents show it again)' : 'close (Esc)'} onClick=${() => toggleRail()}>×</button>
     </div>
     ${s && html`<div class="rail-meta">${subMeta(s, false, true)}</div>`}
@@ -3144,7 +3156,7 @@ function AgentFull({ a, s }) {
       <span class=${'state ' + cls}>${label}${took ? ' · ' + took : ''}</span>
       <span class="acts">
         <button class=${'act' + (S.ctx ? ' on' : '')} aria-pressed=${!!S.ctx} title="what it reads: its model, effort and context" onClick=${() => S.ctx ? set({ ctx: null }) : askCtx(a.name)}>context</button>
-        ${s && html`<${CompactButton} s=${s}/><${SubAction} s=${s}/>`}
+        ${s && html`<${ForkButton} s=${s}/><${CompactButton} s=${s}/><${SubAction} s=${s}/>`}
       </span>
     </div>
     ${s && html`<div class="column meta">${subMeta(s, false, true)}</div>`}</div>

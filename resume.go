@@ -25,7 +25,7 @@ type agentRecord struct {
 	Effort    string    `json:"effort"`
 	Window    int       `json:"window,omitzero"`
 	Task      string    `json:"task"`
-	State     string    `json:"state"`              // new (the user's own, before its first message), working, resting, ended, stopped, failed
+	State     string    `json:"state"`              // new (the user's own, before its first message), forked (a fork, before its first), working, resting, ended, stopped, failed
 	Compacted bool      `json:"compacted,omitzero"` // since its last message: the next brings the view and its task again
 	Loop      *loopHook `json:"loop,omitzero"`      // its Stop hook, run at the end of each turn: see loop.go
 	Turns     int       `json:"turns,omitzero"`     // its loop's turns since its last report: the cap holds across a restart
@@ -40,11 +40,12 @@ type agentRecord struct {
 	Kept      bool      `json:"kept,omitzero"`      // written since the rail keeps every subagent until cleared: a restart lists it, however old
 	Spawns    bool      `json:"spawns,omitzero"`    // Opt let it start and tell subagents of its own: see spawns.go
 	Parent    string    `json:"parent,omitzero"`    // the subagent that started it: its reports go there
+	Fork      string    `json:"fork,omitzero"`      // the subagent it was forked from: see fork.go
 }
 
 // sub is the rail's entry for the subagent name, as its record has it.
 func (r agentRecord) sub(name string) sub {
-	return sub{Name: name, Model: r.Model, Effort: r.Effort, Window: r.Window, State: r.State, Dir: r.Dir, Blank: r.Blank, Parent: r.Parent}
+	return sub{Name: name, Model: r.Model, Effort: r.Effort, Window: r.Window, State: r.State, Dir: r.Dir, Blank: r.Blank, Parent: r.Parent, Fork: r.Fork}
 }
 
 func (a *Agent) recordPath(name string) string {

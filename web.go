@@ -306,7 +306,7 @@ func (w *webServer) upload(rw http.ResponseWriter, r *http.Request) {
 
 // request is what a page sends on its WebSocket.
 type request struct {
-	T      string       `json:"t"` // send, tellAgent, edit, remove, pull, now, stop, history, find, around, newer, paths, memview, zoom, steps, agentContext, ...
+	T      string       `json:"t"` // send, tellAgent, forkAgent, edit, remove, pull, now, stop, history, find, around, newer, paths, memview, zoom, steps, agentContext, ...
 	Text   string       `json:"text"`
 	Files  []attachment `json:"files"`  // send: uploaded; tellAgent takes the fields of send it uses, as send means them
 	Paths  []string     `json:"paths"`  // send: typed, to attach; null: not looked for yet
@@ -325,7 +325,7 @@ type request struct {
 	Allow  bool         `json:"allow"`  // answer: yes
 	Always bool         `json:"always"` // answer: yes, and don't ask again
 	Action string       `json:"action"` // mcp: on, off, agents (for subagents only), reconnect, signin; skills: set; plugins: on, off; empty: list
-	Name   string       `json:"name"`   // mcp, skills: which; steps, tellAgent, agentContext, compactAgent, newAgent, model: the subagent's
+	Name   string       `json:"name"`   // mcp, skills: which; steps, tellAgent, agentContext, compactAgent, forkAgent, newAgent, model: the subagent's
 	Dir    string       `json:"dir"`    // newAgent: the folder its tools run in
 	Window int          `json:"window"` // newAgent: the context it compacts past; 0: never
 	State  string       `json:"state"`  // skills: on, off, name-only, user-invocable-only
@@ -677,7 +677,7 @@ func (w *webServer) command(a *Agent, req request) (any, bool) {
 // those that read much: the page's sends go on meanwhile.
 func slow(a *Agent, req request) bool {
 	switch req.T {
-	case "models", "mcp", "skills", "plugins", "files", "usage", "agentContext", "find": // agentContext reads a session file, which can be big; find, the whole log
+	case "models", "mcp", "skills", "plugins", "files", "usage", "agentContext", "find", "forkAgent": // agentContext reads a session file, which can be big; find, the whole log; forkAgent has Claude Code fork a session
 		return true
 	case "send":
 		return asks(a, req.Text)
@@ -698,6 +698,13 @@ func (w *webServer) serveSlow(ctx context.Context, req request) any {
 			return r
 		}
 		return noticeUpdate{T: "notice", Level: "warn", S: fmt.Sprintf("No subagent [%s].", name)}
+	case "forkAgent": // the rail's fork: a new subagent with all this one knew
+		out, ok := a.Fork(req.Name, "", true)
+		w.c.hub.setStatus(currentStatus(w.c, a))
+		if !ok {
+			return noticeUpdate{T: "notice", Level: "warn", S: out}
+		}
+		return nil // Fork's own notice says so
 	case "usage": // its answer goes in the bar
 		if err := a.askUsage(ctx); err != nil {
 			dim("usage: " + err.Error())

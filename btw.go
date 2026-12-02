@@ -34,7 +34,7 @@ const (
 
 const btwFrame = "[opt-chat] A side question, asked with /btw. Answer it briefly, from the view and from what zoom, search and date find in the chat. " +
 	"Neither it nor your answer joins the chat: no turn will ever see them, so start no work and change nothing. " +
-	"spawn, tell and any tool call that needs the user's permission are refused here.\n\n"
+	"spawn, fork, tell and any tool call that needs the user's permission are refused here.\n\n"
 
 // btwQuestion is text's question when text is a /btw command.
 func btwQuestion(text string) (string, bool) {

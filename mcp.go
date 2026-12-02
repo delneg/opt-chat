@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-// serveMCP serves zoom, date, search, spawn, tell and wake to Claude Code over MCP (streamable HTTP,
+// serveMCP serves zoom, date, search, spawn, fork, tell and wake to Claude Code over MCP (streamable HTTP,
 // plain JSON replies) on a local port, behind a random secret in the path.
 // It returns the --mcp-config that points at it, and one for subagents.
 func serveMCP(a *Agent) (string, string, error) {
@@ -91,6 +91,11 @@ var (
 			schema([]string{"name", "task"}, map[string]any{"name": str, "task": str, "effort": map[string]any{"type": "string", "enum": efforts}, "model": str,
 				"autocompact": map[string]any{"type": "integer", "minimum": windowMin, "maximum": windowMax},
 				"loop":        schema([]string{"command", "dir"}, map[string]any{"command": str, "dir": str, "max": num}), "spawn": map[string]any{"type": "boolean"}})),
+		tool("fork", "Copy a subagent into a new one, as Claude Code forks a session: the fork has all the other knew up to now, its context whole, and goes on apart from it. "+
+			"The one forked stays as it is, so the same point can be gone on from again, or forked again. "+
+			"The fork waits for a tell, which sets it to work, and reports to you; message, when given, is that tell, sent at once. "+
+			"as: the fork's name; left out, Name-fork. Fork one that has reported, or was stopped, when the user wants to keep it as it is and go on in another.",
+			schema([]string{"name"}, map[string]any{"name": str, "as": str, "message": str})),
 		tool("tell", "Send a subagent a message. A running one gets it between its tool calls; any other goes on with it where it stopped "+
 			"(after its report, or stopped by a restart of opt-chat), with all it knew, and reports again.",
 			schema([]string{"name", "message"}, map[string]any{"name": str, "message": str})),
@@ -212,6 +217,7 @@ type toolArgs struct {
 	Name    string         `json:"name"`
 	Task    string         `json:"task"`
 	Message string         `json:"message"`
+	As      string         `json:"as"`
 	Effort  string         `json:"effort"`
 	Model   string         `json:"model"`
 	Window  int            `json:"autocompact"`
@@ -272,6 +278,10 @@ func callTool(a *Agent, fromAgent bool, caller, tool string, x toolArgs) (string
 		return a.spawn("", x.Spawns, x.Name, x.Task, x.Effort, x.Model, x.Window, x.Loop, x.MCP...), nil
 	case tool == "tell":
 		return a.Tell(x.Name, x.Message, x.MCP...), nil
+	case tool == "fork" && fromAgent:
+		return "Only Opt forks subagents.", nil
+	case tool == "fork":
+		return a.forkTool(x), nil
 	case tool == "wake":
 		return a.wakeTool(fromAgent, x), nil
 	}

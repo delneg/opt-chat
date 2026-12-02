@@ -10,8 +10,8 @@ more.
 
 Claude Code is the tool loop, so every turn, subagent and summary is a
 `claude -p` call on your Claude subscription. opt-chat owns the memory (the
-log, the tree, the view and the `zoom`, `date`, `search`, `spawn` and `tell`
-tools it serves to those calls over MCP) and a local web page you chat in,
+log, the tree, the view and the `zoom`, `date`, `search`, `spawn`, `fork` and
+`tell` tools it serves to those calls over MCP) and a local web page you chat in,
 which works much like Claude Code in a terminal. The assistant is called
 Opt.
 
@@ -55,7 +55,8 @@ cache over.
   goes on by itself at the next start; one you stopped, when Opt tells it.
   Alt+N makes one of your own, as `claude` in a folder you pick, with its
   model, effort and autocompact, and no view of the chat. Opt can let
-  one start helpers of its own, whose reports go to it.
+  one start helpers of its own, whose reports go to it. `fork` copies
+  one, context and all, into a new one, and leaves the first as it was.
 - `/reload` (or `kill -USR1`) rebuilds opt-chat from its source and, once
   the chat is idle, restarts it in place: same terminal, port and page.
 - `-import` brings in past chats from Claude Code, Codex, or a Claude or

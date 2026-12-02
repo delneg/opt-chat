@@ -639,6 +639,10 @@ func (a *Agent) resume(name string, ts []tell, auto bool, note string) (string, 
 	if fresh {
 		head = blankNote(name, rec.Dir)
 	}
+	forked := err == nil && rec.State == "forked" // a fork, and its first message
+	if forked {
+		head = forkNote(name, rec.Fork)
+	}
 	msg := joinText(append([]block{textBlock(head)}, tellBlocks(ts, "Opt's message:\n")...))
 	if auto {
 		msg = tellBlocks(ts, "")
@@ -661,6 +665,9 @@ func (a *Agent) resume(name string, ts []tell, auto bool, note string) (string, 
 	}()
 	if fresh {
 		return fmt.Sprintf("Started [%s] with your message.", name), true
+	}
+	if forked {
+		return fmt.Sprintf("Started [%s], the fork of [%s], with all [%s] knew when it was forked, and your message: it will report again.", name, rec.Fork, rec.Fork), true
 	}
 	return fmt.Sprintf("Resuming [%s] where it stopped, from its saved session: it goes on with all it knew, and your message, and will report again.", name), true
 }

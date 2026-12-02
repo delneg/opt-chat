@@ -78,7 +78,7 @@ func TestMCP(t *testing.T) {
 			t.Fatal("tools/list differs between calls")
 		}
 	}
-	if _, out := call(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`); len(out["result"].(map[string]any)["tools"].([]any)) != 5 {
+	if _, out := call(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`); len(out["result"].(map[string]any)["tools"].([]any)) != 6 {
 		t.Fatalf("tools/list: %v", out)
 	}
 	for args, want := range map[string]string{

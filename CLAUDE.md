@@ -70,10 +70,11 @@ on the page) is a real `claude` call, so keep tries short.
 | `claude.go` | `claude -p` calls: turns, compactions, subagents |
 | `turnend.go` | a turn that stops short says why in the chat; a cut-off turn resumes at the next start (`turn.json`) |
 | `agents.go`, `subs.go`, `resume.go`, `spawns.go` | subagents, the page's agents rail, resuming saved sessions; subagents a subagent starts |
+| `fork.go` | a subagent forked into a new one: its session by Claude Code's `--fork-session`, its log and memory copied |
 | `loop.go` | a subagent kept at work turn after turn by a Stop hook opt-chat runs itself |
 | `agentmem.go` | subagents' memory: each one's chat summarized into a tree of its own, `zoom("Name")` and `zoom("Name:id", n)` |
 | `agentrecall.go`, `agentsearch.go` | recall into a turn's input and `search`, over the chat and the subagents' steps |
-| `mcp.go`, `wake.go` | the `zoom`, `date`, `search`, `spawn`, `tell` and `wake` tools over MCP; wake-ups |
+| `mcp.go`, `wake.go` | the `zoom`, `date`, `search`, `spawn`, `fork`, `tell` and `wake` tools over MCP; wake-ups |
 | `optmcp.go` | Opt's own MCP servers, `mcp.json` in the chat's folder, apart from the user's |
 | `hub.go`, `web.go` | updates to pages and the terminal; the page's server and its guards; the app's manifest |
 | `notify.go`, `sound.go` | each kind of event's sound and desktop notification, by the user's switches; playing a sound |

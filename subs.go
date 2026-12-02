@@ -24,7 +24,7 @@ type sub struct {
 	Name    string   `json:"name"`
 	Model   string   `json:"model"`
 	Effort  string   `json:"effort"`
-	State   string   `json:"state"`            // new (the user's own, before its first message), starting, working, compacting, resting, stopping, ended, failed, stopped (by a quit or crash), halted (by the user)
+	State   string   `json:"state"`            // new (the user's own, before its first message), forked (a fork, before its first), starting, working, compacting, resting, stopping, ended, failed, stopped (by a quit or crash), halted (by the user)
 	Context int      `json:"context,omitzero"` // tokens its latest request read
 	Window  int      `json:"window,omitzero"`  // compacted past this, between two steps; 0: never
 	Started int64    `json:"started"`          // unix ms: its task, or the tell that set it to work again
@@ -40,6 +40,7 @@ type sub struct {
 	Dir     string   `json:"dir,omitzero"`     // where its tools run, when not Opt's folder
 	Blank   bool     `json:"blank,omitzero"`   // the user's own: no view, no task
 	Parent  string   `json:"parent,omitzero"`  // the subagent that started it, whose it is
+	Fork    string   `json:"fork,omitzero"`    // the subagent it was forked from
 }
 
 // subLocked applies f to the subagent name, a.mu held.
@@ -75,7 +76,8 @@ func (a *Agent) subsLocked() []sub {
 
 // step is one entry of a subagent's log: task, on, opt (a tell), user (the
 // user's message, from the page), agent (its text), tool, echo (a tool's
-// output), loop (its Stop hook's reason) or compacted.
+// output), loop (its Stop hook's reason), compacted or fork (in a fork's
+// log, where the copy of the other's steps ends).
 type step struct {
 	Kind string `json:"kind"`
 	Text string `json:"text"`
@@ -179,7 +181,7 @@ const stepsMax = 512 << 10
 // "@" and the unix ms it was written, and on a tool call and its echo "#"
 // and the call's id; "tool@1761134400000#toolu_01: ". Logs from before
 // have the kind alone, "tool: ".
-var stepStart = regexp.MustCompile(`(?m)^(task|on|opt|user|sub|agent|thinking|tool|echo|loop|compacted|cut)(?:@(\d+)(?:#(\S+?))?)?: `)
+var stepStart = regexp.MustCompile(`(?m)^(task|on|opt|user|sub|agent|thinking|tool|echo|loop|compacted|cut|fork)(?:@(\d+)(?:#(\S+?))?)?: `)
 
 // stepHead is s's head in the log, as stepStart reads it.
 func stepHead(s step) string {
@@ -331,6 +333,9 @@ func (a *Agent) agentContext(name string) (contextReply, bool) {
 	if rec.Parent != "" {
 		m = append(m, fmt.Sprintf("Started by [%s], which its reports go to", rec.Parent))
 	}
+	if rec.Fork != "" {
+		m = append(m, fmt.Sprintf("Forked from [%s]: its session and steps up to the fork are a copy of that one's", rec.Fork))
+	}
 	if rec.Spawns {
 		m = append(m, "Starts and tells subagents of its own")
 	}
@@ -357,7 +362,7 @@ func (a *Agent) agentContext(name string) (contextReply, bool) {
 		path = sessionPath(rec.Session)
 	}
 	if path != "" {
-		first, summary, after := sessionContext(path, name)
+		first, summary, after := sessionContext(path, a.forkRoot(name, rec)) // a fork's session starts with the first message of the one forked
 		add("First message", first)
 		add("Compacted summary", summary)
 		add("After its compaction", after)

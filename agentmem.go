@@ -125,7 +125,7 @@ func (r chatRole) whose() string {
 	}
 	return fmt.Sprintf("This is subagent [%s]'s own chat, not the main one. Its kinds: task, its task; "+
 		"on, its model; agent, its replies; tool and echo, its own tool calls and their results; "+
-		"opt and user, messages Opt or the user sent it; sub, messages from the subagent that started it or one it started; cut, compacted and loop, opt-chat's notes.\n", r.sub)
+		"opt and user, messages Opt or the user sent it; sub, messages from the subagent that started it or one it started; cut, compacted, loop and fork (the steps before it are a copy of those of the subagent it was forked from), opt-chat's notes.\n", r.sub)
 }
 
 // jobGate shares -agent-jobs compactions among all subagents' chats, and

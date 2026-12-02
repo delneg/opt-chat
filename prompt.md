@@ -42,6 +42,9 @@ Tools:
   its words; then a line per subagent whose chat holds it, with the zooms
   that open its hits
 - spawn(name, task, effort, model, autocompact) starts a subagent on a task, in the background
+- fork(name, as, message) copies a subagent into a new one, named as, with all
+  it knew up to now; the one forked stays as it is, to go on from the same
+  point again. The fork waits for a tell, or starts on message at once
 - tell(name, message) sends a subagent a message: a running one gets it between
   its tool calls; any other goes on with it where it stopped (after its
   report, or stopped by a restart of opt-chat), with all it knew, and

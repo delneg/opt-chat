@@ -1602,3 +1602,33 @@ func TestSubagentThinking(t *testing.T) {
 		}
 	}
 }
+
+// After a compaction, a subagent is told where its own steps before it are:
+// its chat, by zoom on its own name; the user's own subagent too, which has
+// no task to be anchored to.
+func TestAnchoredSelfZoom(t *testing.T) {
+	text := func(bs []block) string {
+		var s strings.Builder
+		for _, b := range bs {
+			s.WriteString(b.Text)
+		}
+		return s.String()
+	}
+	msg := []block{textBlock("Opt's message:\nnext")}
+	on, off := &Agent{mems: new(agentMems)}, &Agent{}
+	for _, c := range []struct {
+		a          *Agent
+		task, want string
+		not        string
+	}{
+		{on, "dig", `Your context was compacted. Above, the chat's view as it is now. Your own steps before the compaction are in zoom("Lead"), and zoom("Lead:id", 1) gives one of them whole. You are still subagent [Lead], and your task was:` + "\ndig\n\nOpt's message:\nnext", ""},
+		{off, "dig", `Your own steps before the compaction are in zoom("Lead"). You are still subagent [Lead]`, `"Lead:id"`},
+		{on, "", `Your context was compacted. Your own steps before the compaction are in zoom("Lead"), and zoom("Lead:id", 1) gives one of them whole.` + "\n\nOpt's message:\nnext", "<chat>"},
+		{off, "", `Your context was compacted. Your own steps before the compaction are in zoom("Lead").` + "\n\nOpt's message:\nnext", "<chat>"},
+	} {
+		got := text(c.a.anchored([]string{"0+1|user, a line"}, "Lead", c.task, msg))
+		if !strings.Contains(got, c.want) || c.not != "" && strings.Contains(got, c.not) {
+			t.Errorf("task %q, memory %v:\n%s", c.task, c.a.mems != nil, got)
+		}
+	}
+}

@@ -503,7 +503,7 @@ func (a *Agent) tell(name string, ts ...tell) (string, bool) {
 	}
 	msg := tellBlocks(ts, "")
 	if resting && r.compacted {
-		msg = anchored(lines, name, r.task, tellBlocks(ts, optHead))
+		msg = a.anchored(lines, name, r.task, tellBlocks(ts, optHead))
 		a.note(name, func(r *agentRecord) { r.Compacted = false })
 	}
 	id, sent := p.sendID(msg...)
@@ -591,14 +591,20 @@ func (a *Agent) tellNow(name string, t *tell) (string, bool) {
 }
 
 // anchored is the message that sets a compacted subagent to work again: the
-// view and its task again, then msg, the new messages with their heads.
-// The user's own subagent, with no task, had no view: msg alone.
-func anchored(lines []string, name, task string, msg []block) []block {
-	if task == "" {
-		return msg
+// view and its task again, where its own steps are, then msg, the new
+// messages with their heads. The user's own subagent, with no task, had no
+// view: where its steps are, then msg.
+func (a *Agent) anchored(lines []string, name, task string, msg []block) []block {
+	// Its log keeps every step the compaction took out of its context.
+	self := fmt.Sprintf("Your own steps before the compaction are in zoom(%q)", name)
+	if a.mems != nil {
+		self += fmt.Sprintf(", and zoom(%q, 1) gives one of them whole", name+":id")
 	}
-	_, second := viewMessages(lines, joinText(append([]block{textBlock(fmt.Sprintf("Your context was compacted. Above, the chat's view as it is now. "+
-		"You are still subagent [%s], and your task was:\n%s\n\n", name, task))}, msg...)))
+	if task == "" { // the user's own: no view and no task to bring back
+		return joinText(append([]block{textBlock("Your context was compacted. " + self + ".\n\n")}, msg...))
+	}
+	_, second := viewMessages(lines, joinText(append([]block{textBlock(fmt.Sprintf("Your context was compacted. Above, the chat's view as it is now. %s. "+
+		"You are still subagent [%s], and your task was:\n%s\n\n", self, name, task))}, msg...)))
 	return second
 }
 
@@ -1143,7 +1149,7 @@ func (a *Agent) runAgent(name string, h *halt, rec agentRecord, msg []block) {
 	var second []block
 	switch {
 	case resumed && rec.Compacted: // its view and task again, as a tell after a compaction brings them
-		second = anchored(c.viewNow(), name, task, msg)
+		second = a.anchored(c.viewNow(), name, task, msg)
 		a.note(name, func(r *agentRecord) { r.Compacted = false })
 	case resumed, fresh:
 		second = msg
@@ -1213,7 +1219,7 @@ func (a *Agent) runAgent(name string, h *halt, rec agentRecord, msg []block) {
 					msg = tellBlocks(msgs, optHead)
 				}
 				h.inTurn = true
-				p.send(anchored(lines, name, task, msg)...)
+				p.send(a.anchored(lines, name, task, msg)...)
 			}
 			a.mu.Unlock()
 			continue
@@ -1264,7 +1270,7 @@ func (a *Agent) runAgent(name string, h *halt, rec agentRecord, msg []block) {
 				lp.next = q
 			}
 			h.inTurn = true
-			p.send(anchored(lines, name, task, tellBlocks(lp.next, optHead))...)
+			p.send(a.anchored(lines, name, task, tellBlocks(lp.next, optHead))...)
 			a.mu.Unlock()
 			continue
 		}
